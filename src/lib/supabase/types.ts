@@ -19,6 +19,7 @@ export type Database = {
           created_at: string | null
           email: string | null
           id: string
+          loyalty_code: string | null
           name: string
           phone: string
         }
@@ -26,6 +27,7 @@ export type Database = {
           created_at?: string | null
           email?: string | null
           id?: string
+          loyalty_code?: string | null
           name: string
           phone: string
         }
@@ -33,6 +35,7 @@ export type Database = {
           created_at?: string | null
           email?: string | null
           id?: string
+          loyalty_code?: string | null
           name?: string
           phone?: string
         }
@@ -178,6 +181,67 @@ export type Database = {
         }
         Relationships: []
       }
+      service_bookings: {
+        Row: {
+          address: string
+          created_at: string | null
+          customer_id: string | null
+          id: string
+          notes: string | null
+          requested_time: string
+          service_type: string
+          status: string
+          technician_id: string | null
+          vehicle_id: string | null
+        }
+        Insert: {
+          address: string
+          created_at?: string | null
+          customer_id?: string | null
+          id?: string
+          notes?: string | null
+          requested_time: string
+          service_type: string
+          status?: string
+          technician_id?: string | null
+          vehicle_id?: string | null
+        }
+        Update: {
+          address?: string
+          created_at?: string | null
+          customer_id?: string | null
+          id?: string
+          notes?: string | null
+          requested_time?: string
+          service_type?: string
+          status?: string
+          technician_id?: string | null
+          vehicle_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_bookings_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_bookings_technician_id_fkey"
+            columns: ["technician_id"]
+            isOneToOne: false
+            referencedRelation: "staff_users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_bookings_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       service_records: {
         Row: {
           cost: number
@@ -306,7 +370,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      adjust_loyalty_points: {
+        Args: { p_customer_id: string; p_note: string; p_points: number }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

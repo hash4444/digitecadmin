@@ -42,15 +42,21 @@ export function PointAdjustment() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showResults, query]);
 
-  useEffect(() => {
-    if (!selected) return;
-    supabase
+  async function refreshBalance(customerId: string) {
+    const { data } = await supabase
       .from("loyalty_accounts")
       .select("points_balance")
-      .eq("customer_id", selected.id)
-      .maybeSingle()
-      .then(({ data }) => setCurrentBalance(data?.points_balance ?? 0));
-  }, [selected, supabase]);
+      .eq("customer_id", customerId)
+      .maybeSingle();
+    setCurrentBalance(data?.points_balance ?? 0);
+  }
+
+  useEffect(() => {
+    if (!selected) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-select, not a derived-state sync
+    refreshBalance(selected.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -59,11 +65,14 @@ export function PointAdjustment() {
     setError(null);
     setLogged(false);
 
-    const { error } = await supabase.from("loyalty_transactions").insert({
-      customer_id: selected.id,
-      points: Number(points),
-      type: "adjustment",
-      note: note.trim(),
+    // Goes through the adjust_loyalty_points RPC (not a raw insert into
+    // loyalty_transactions) — it's the only path that both logs the audit
+    // row and actually moves loyalty_accounts.points_balance atomically,
+    // rejecting the call if it would take the balance negative.
+    const { error } = await supabase.rpc("adjust_loyalty_points", {
+      p_customer_id: selected.id,
+      p_points: Number(points),
+      p_note: note.trim(),
     });
 
     setSubmitting(false);
@@ -73,6 +82,7 @@ export function PointAdjustment() {
       return;
     }
 
+    await refreshBalance(selected.id);
     setLogged(true);
     setPoints("");
     setNote("");
@@ -80,19 +90,6 @@ export function PointAdjustment() {
 
   return (
     <div className="max-w-xl">
-      <div className="mb-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-        <p className="font-medium">Known backend limitation</p>
-        <p className="mt-1">
-          This writes an audit-trail row to <code>loyalty_transactions</code> —
-          the only write path RLS grants managers for adjustments. There is no
-          trigger or RPC that also updates <code>loyalty_accounts.points_balance</code>{" "}
-          for this transaction type (unlike service-record earns or
-          redemptions, both of which have one). The customer&apos;s displayed
-          balance will <strong>not</strong> change until a backend fix ships.
-          See the README for details.
-        </p>
-      </div>
-
       {!selected && (
         <div>
           <input
@@ -131,7 +128,7 @@ export function PointAdjustment() {
             <div>
               <p className="font-medium text-gray-900">{selected.name}</p>
               <p className="text-sm text-gray-500">
-                Current logged balance: {currentBalance ?? "…"} pts
+                Current balance: {currentBalance ?? "…"} pts
               </p>
             </div>
             <button
@@ -171,7 +168,7 @@ export function PointAdjustment() {
           )}
           {logged && (
             <p className="mt-2 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">
-              Adjustment logged as an audit row. Balance unchanged (see note above).
+              Adjustment applied — balance now {currentBalance} pts.
             </p>
           )}
 

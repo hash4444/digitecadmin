@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { QrScanButton } from "@/components/qr-scan-button";
 
 type Customer = {
   id: string;
@@ -311,6 +312,7 @@ export function ServiceEntryForm({ staffId }: { staffId: string }) {
                 onChange={(e) => setQuery(e.target.value)}
                 className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
+              <QrScanButton onCustomerFound={resetForCustomer} />
               {searching && <p className="mt-1 text-xs text-gray-400">Searching…</p>}
               {!searching && showResults && results.length === 0 && (
                 <p className="mt-2 text-sm text-gray-500">
